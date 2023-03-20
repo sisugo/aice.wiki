@@ -1,0 +1,185 @@
+1.import pandas as pd
+2.import matplotlib as plt
+
+3. 모델링을 위해 분석 및 처리할 데이터 파일을 읽어오려고 합니다.
+Pandas 함수로 데이터 파일을 읽어 dataframe 변수에 할당하는 코드를 작성하세요.
+
+df= pd.read_csv('A0006RT.csv')
+
+
+4. 예측하려는 결과값의 분포를 확인하려고 합니다.¶
+reliability(대리점신뢰여부) 컬럼의 분포를 확인하는 histogram 그래프를 만드세요.
+
+df['reliability'].value_counts().plot(kind='hist')
+
+
+5.각 컬럼의 데이터 간의 상관관계를 확인해보고자 합니다.
+데이터의 Pearson 상관계수로 heatmap그래프를 만드세요.
+
+corr = df.corr()
+sns.set(rc={'figure.figsize':(20,20)})
+sns.heatmap(corr, annot=True)
+
+
+6.. 모델링 성능을 제대로 얻기 위해서는 데이터 결측치 처리가 필요합니다.
+아래 가이드에 따라 결측치를 처리하세요.
+먼저, 각 컬럼의 결측치를 확인하는 코드를 작성하고 실행하세요.
+다음으로, 결측치가 있는 컬럼 중에서 float 타입의 결측치 데이터는 0으로, object 타입의 결측치 데이터는 공백(' ')으로 처리하세요.
+결측치 개수가 3000개를 초과하는 컬럼은 삭제하세요.
+
+df.info()
+df.isnull().sum()
+df['sales_amount_balance'].fillna('0', inplace = True)  
+df['sales_commission_lastmonth'].fillna('0', inplace = True)  
+df['average_sales_3month'].fillna('0', inplace = True)  
+df = df.drop(columns=['average_sales_3month'])
+df['sales_amount_balance'].replace(np.object, '', inplace=True)
+df['sales_commission_lastmonth'].replace(np.object, '', inplace=True)
+
+
+7. 범주형 데이터를 수치형 데이터로 변환해주는 데이터 전처리 방법 중 하나로 label encoder를 사용합니다.
+Scikit-learn의 label encoder를 사용하여 범주형 데이터를 수치형 데이터로 변환하세요.
+전처리 대상 컬럼: reliability(대리점신뢰여부)
+fit_transform을 활용하세요.
+
+from sklearn.preprocessing import LabelEncoder
+le = LabelEncoder()
+df['reliability'] = le.fit_transform(df['reliability']) 
+
+
+8. 원-핫 인코딩은 범주형 변수를 1과 0의 이진형 벡터로 변환하기 위하여 사용하는 방법입니다.
+원-핫 인코딩(One-hot encoding)으로 아래 조건에 해당하는 컬럼 데이터를 변환하세요.
+원-핫 인코딩 대상: object 타입의 컬럼
+Pandas의 get_dummies 함수를 활용하고 drop_first는 'True' 파라미터 추가하세요.
+
+from sklearn.preprocessing import OneHotEncoder
+df.info()
+ohe = OneHotEncoder()
+df = pd.get_dummies(data=df, columns = ['credit_rating'], drop_first=True)
+df 
+
+
+9. 훈련과 검증 각각에 사용할 데이터셋을 분리하려고 합니다.
+reliability(대리점신뢰여부) 컬럼을 Label(y)로, 나머지 컬럼을 Feature(X)로 할당한 후 훈련데이터셋과 검증데이터셋으로 분리하세요.
+Scikit-learn의 train_test_split 함수를 활용하세요.
+X, y 데이터로부터 훈련데이터셋과 검증데이터셋을 70:30 비율로 분리하세요
+데이터 분리시 y 데이터를 원래 데이터의 분포와 유사하게 추출되도록 옵션을 적용하세요.
+
+from sklearn.model_selection import train_test_split
+df_X_data = df.drop(['reliability'], axis=1)
+df_y_data = df['reliability']
+df_X_train, df_X_test, df_y_train, df_y_test = train_test_split(df_X_data, df_y_data, test_size=0.3, stratify=df_y_data)
+
+
+10. 데이터들이 동일한 중요도로 반영되도록 하기 위해 데이터 정규화를 하려고 합니다.
+StandardScaler를 사용하여 아래 조건에 따라 데이터 변수를 정규분포화, 표준화 하세요.
+Scikit-learn의 StandardScaler를 사용하세요.
+훈련데이터셋은 정규분포화(fit_transform)를 하세요.
+검증데이터셋은 표준화(transform)를 하세요.
+
+from sklearn.preprocessing import StandardScaler
+std = StandardScaler()
+df_X_train = std.fit_transform(df_X_train) 
+df_X_test = std.transform(df_X_test)
+
+
+11. 랜덤 포레스트(Random Forest)는 분류, 회귀 분석 등에 사용되는 앙상블 학습 방법입니다.
+아래 하이퍼 파라미터 설정값을 적용하여 RandomForestClassifier 모델로 학습을 진행하세요.
+결정트리의 개수는 30개로 설정하세요.
+최대 feature 개수는 5로 설정하세요.
+트리의 최대 깊이는 15로 설정하세요.
+
+random_state는 42로 설정하세요.
+
+from sklearn.ensemble import RandomForestClassifier
+
+forest = RandomForestClassifier(n_estimators=30, max_features=5, max_depth=15, random_state=42)
+forest.fit(df_X_train, df_y_train)
+
+forest.score(df_X_test, df_y_test)
+
+df_X_train.shape, df_y_train.shape 
+
+
+12. 위 모델의 성능을 평가하려고 합니다.
+y값을 예측하여 confusion matrix를 구하고 heatmap그래프로 시각화하세요.
+또한, Scikit-learn의 classification report 기능을 사용하여 성능을 출력하세요.
+11번 문제에서 만든 모델로 y값을 예측(predict)하여 y_pred에 저장하세요.
+Confusion_matrix를 구하고 heatmap 그래프로 시각화하세요. 이때 annotation을 포함시키세요.
+Scikit-learn의 classification report 기능을 사용하여 클래스별 precision, recall, f1-score를 출력하세요.
+
+from sklearn.metrics import confusion_matrix
+from sklearn.metrics import classification_report
+
+y_pred = forest.predict(df_X_test)
+cm = confusion_matrix(df_y_test, y_pred) 
+
+sns.set(rc={'figure.figsize':(10,10)})
+sns.heatmap(cm, annot=True)
+
+print(classification_report(df_y_test, y_pred, target_names=['class 0', 'class 1'])) 
+
+
+
+13. 대리점 신뢰여부를 예측하는 딥러닝 모델을 만들려고 합니다.
+아래 가이드에 따라 모델링하고 학습을 진행하세요.
+Tensorflow framework를 사용하여 딥러닝 모델을 만드세요.
+히든레이어(hidden layer) 3개이상으로 모델을 구성하고 과적합 방지하는 dropout을 설정하세요.
+EarlyStopping 콜백으로 정해진 epoch 동안 모니터링 지표가 향상되지 않을 때 훈련을 중지하도록 설정하세요.
+ModelCheckpoint 콜백으로 validation performance가 좋은 모델을 핸드폰번호.h5 파일로 저장하세요.
+
+from tensorflow.keras.models import Sequential, load_model
+from tensorflow.keras.layers import Dense, Dropout
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
+from tensorflow.keras.utils import to_categorical
+
+batch_size = 1024
+epochs = 20
+ 
+es = EarlyStopping(monitor='val_loss', patience=4, mode='min', verbose=1)
+mc = ModelCheckpoint('핸드폰번호.h5', monitor='val_loss', save_weights_only=True, save_best_only=True, verbose=1)
+
+model = Sequential()
+
+model.add(Dense(128,activation='relu',input_shape=(18,)))
+model.add(Dropout(0.2))
+
+model.add(Dense(64,activation='relu'))
+model.add(Dropout(0.2))
+ 
+model.add(Dense(32,activation='relu'))
+model.add(Dropout(0.2))
+ 
+model.add(Dense(16,activation='relu'))
+model.add(Dropout(0.2))
+
+model.add(Dense(2,activation='softmax'))
+model.compile(optimizer='adam', loss='binary_crossentropy',metrics=['acc'])
+
+df_y_train_ohe = to_categorical(df_y_train)
+df_y_test_ohe = to_categorical(df_y_test)
+
+history = model.fit(df_X_train, df_y_train_ohe, 
+                    batch_size=batch_size, 
+                    epochs=epochs, 
+                    callbacks=[es,mc], 
+                    validation_data=(df_X_test, df_y_test_ohe), verbose=1)
+
+
+14. 위 딥러닝 모델의 성능을 평가하려고 합니다.
+학습정확도/손실, 검증정확도/손실을 그래프로 표시하세요.
+1개의 그래프에 학습정확도 및 손실, 검증정확도 및 손실 4가지를 모두 표시하세요.
+위 4가지 각각의 범례를 'acc', 'loss', 'val_acc', 'val_loss'로 표시하세요.
+그래프의 타이틀은 'Accuracy'로 표시하세요.
+X축에는 'Epochs'라고 표시하고 Y축에는 'Acc'라고 표시하세요.
+
+plt.title('Accuracy')
+plt.plot(history.history['acc'], 'red', label='acc')
+plt.plot(history.history['loss'], 'blue', label='loss')
+plt.plot(history.history['val_acc'], 'yellow', label='val_acc')
+plt.plot(history.history['val_loss'], 'black', label='val_loss')
+plt.xlabel('Epochs')
+plt.ylabel('Acc')
+plt.legend()
+
+
